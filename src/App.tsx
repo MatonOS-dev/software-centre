@@ -121,6 +121,10 @@ export default function App() {
   }, []);
   const [selected, setSelected] = useState<StoreApp | null>(null);
   const [detailError, setDetailError] = useState("");
+  const [detailLoadingRef, setDetailLoadingRef] = useState<string | null>(null);
+  // Details load asynchronously; a reply for an app the user already left must not reopen it.
+  const selectedRef = useRef<StoreApp | null>(null);
+  selectedRef.current = selected;
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [searchErrors, setSearchErrors] = useState<Array<{ source: string; message: string }>>([]);
@@ -332,21 +336,28 @@ export default function App() {
   async function openDetails(app: StoreApp) {
     const preferred = app.repoOptions?.find((option) => option.installable);
     const detailApp = preferred ? { ...app, repo: preferred.repoId } : app;
-    setSelected(detailApp); setMessage(""); setDetailError("");
+    setSelected(detailApp); setMessage(""); setDetailError(""); setDetailLoadingRef(detailApp.ref);
+    const stillOpen = () => selectedRef.current?.ref === detailApp.ref;
     try {
       const source = sources.find((candidate) => candidate.name === app.source);
       if (!source) throw new Error("This app's source is no longer enabled.");
       const [rated] = await attachRatings([await source.details(detailApp)]);
-      setSelected({ ...rated, repo: detailApp.repo });
-    } catch (error) { setDetailError(errorText(error)); }
+      if (stillOpen()) setSelected({ ...rated, repo: detailApp.repo });
+    } catch (error) { if (stillOpen()) setDetailError(errorText(error)); }
+    if (stillOpen()) setDetailLoadingRef(null);
   }
 
   async function chooseRepository(repoId: string) {
     if (!selected || selected.repo === repoId) return;
     const next = { ...selected, repo: repoId }; setSelected(next);
     if (next.repoOptions?.find((option) => option.repoId === repoId)?.installable === false) { setDetailError(""); return; }
-    try { const source = sources.find((candidate) => candidate.name === next.source); if (source) setSelected(await source.details(next)); }
-    catch (error) { setDetailError(errorText(error)); }
+    const stillOpen = () => selectedRef.current?.ref === next.ref && selectedRef.current?.repo === repoId;
+    try {
+      const source = sources.find((candidate) => candidate.name === next.source);
+      if (!source) return;
+      const details = await source.details(next);
+      if (stillOpen()) setSelected(details);
+    } catch (error) { if (stillOpen()) setDetailError(errorText(error)); }
   }
 
   async function startInstall(app: StoreApp | null = selected) {
@@ -537,7 +548,7 @@ export default function App() {
   } else if (selected) {
     const currentOperation = operations[selected.ref];
     const appBar = <AppTileContent item={selected} installedIds={installedIds} updateIds={updateIds} operations={operations} operationErrors={operationErrors} onOpenDetails={openDetails} onInstall={startInstall} onLaunch={launchApp} />;
-    content = <DetailScreen app={selected} installed={installedIds.has(`${selected.source}:${selected.id}`)} busy={Boolean(currentOperation)}
+    content = <DetailScreen app={selected} loading={detailLoadingRef === selected.ref} installed={installedIds.has(`${selected.source}:${selected.id}`)} busy={Boolean(currentOperation)}
       progress={currentOperation?.progress ?? ""} percent={currentOperation?.percent ?? null}
       canCancel={Boolean(sources.find((source) => source.name === selected.source)?.cancel)} error={operationErrors[selected.ref] ?? detailError}
       onRate={(stars) => submitRating(selected, stars)}

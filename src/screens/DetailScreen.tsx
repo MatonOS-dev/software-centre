@@ -161,9 +161,9 @@ function DetailFacts({ app }: { app: StoreApp }) {
   return <Column>{elements}</Column>;
 }
 
-export function DetailScreen({ app, installed, busy, progress, percent, canCancel, error, onRate,
+export function DetailScreen({ app, loading, installed, busy, progress, percent, canCancel, error, onRate,
   onSignIn, onSubmitReview, onDeleteReview, onBack, onRemove, onCancel, onChooseRepository, appBar }: {
-  app: StoreApp; installed: boolean; busy: boolean;
+  app: StoreApp; loading: boolean; installed: boolean; busy: boolean;
   progress: string; percent: number | null; canCancel: boolean; error: string; onRate: (stars: number) => Promise<void>;
   onSignIn: () => Promise<OwnedReview | null>;
   onSubmitReview: (stars:number,title:string,body:string) => Promise<void>; onDeleteReview: () => Promise<void>;
@@ -263,7 +263,7 @@ export function DetailScreen({ app, installed, busy, progress, percent, canCance
     <RatingStars app={app} installed={installed} onRate={onRate} />
     <TabBar tab={tab} setTab={setTab} />
     <Show when={tab === "details"}><Text style={{ typography: "titleMedium" }}>About this app</Text></Show>
-    <Show when={tab === "permissions"}><PermissionList app={app} /></Show>
+    <Show when={tab === "permissions"}><PermissionList app={app} loading={loading} /></Show>
     <Show when={tab === "details"}>{tabDetails(app, markdown, colors, openLink, contentWidth)}</Show>
     <Show when={tab === "reviews"}>{reviewsContent}</Show>
     </Column></Host>

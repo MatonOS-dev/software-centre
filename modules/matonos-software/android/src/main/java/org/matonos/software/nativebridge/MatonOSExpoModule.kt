@@ -81,7 +81,8 @@ class MatonOSExpoModule : Module() {
           val permission = context.packageManager.getPermissionInfo(name, 0)
           mapOf(
             "name" to name,
-            "label" to permission.loadLabel(context.packageManager).toString(),
+            // loadLabel falls back to the raw name; report "no label" so the store can word it.
+            "label" to if (permission.labelRes != 0 || permission.nonLocalizedLabel != null) permission.loadLabel(context.packageManager).toString() else null,
             "group" to permission.group,
             "groupLabel" to permission.group?.let { group ->
               try { context.packageManager.getPermissionGroupInfo(group, 0).loadLabel(context.packageManager).toString() }

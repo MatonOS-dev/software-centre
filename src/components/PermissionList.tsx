@@ -81,16 +81,42 @@ function permissionDetail(permission: AndroidPermission): string | undefined {
   return undefined;
 }
 
-function otherPermissionRows(permissions: AndroidPermission[], expanded: boolean) {
-  if (!expanded) return [];
-  return permissions.map((permission) => <GrantRow key={permission.name} row={{ icon: "info", title: permission.name }} />);
+// "com.google.android.gms.permission.READ_SETTINGS" -> "Read settings"
+function readableName(name: string): string {
+  const words = name.slice(name.lastIndexOf(".") + 1).toLowerCase().replaceAll("_", " ").trim();
+  if (!words) return name;
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function AndroidPermissionRows({ values }: { values: string[] }) {
-  const [descriptions, setDescriptions] = useState<AndroidPermission[]>([]);
+function declaredBy(name: string): string {
+  if (name.startsWith("android.permission.")) return "Android system";
+  const marker = name.indexOf(".permission.");
+  const owner = marker > 0 ? name.slice(0, marker) : name.slice(0, Math.max(0, name.lastIndexOf(".")));
+  if (!owner) return name;
+  return `Defined by ${owner}`;
+}
+
+function otherPermissionRows(permissions: AndroidPermission[], expanded: boolean) {
+  if (!expanded) return [];
+  const sorted = [...permissions].sort((a, b) => readableName(a.name).localeCompare(readableName(b.name)));
+  return sorted.map((permission) => {
+    const title = readableName(permission.name);
+    return <GrantRow key={permission.name} row={{ icon: permissionKind(permission.name, title).icon, title, detail: declaredBy(permission.name) }} />;
+  });
+}
+
+function emptyText(loading: boolean, values: string[], descriptions: AndroidPermission[] | null): string {
+  if (loading || (values.length > 0 && descriptions === null)) return "Loading permissions…";
+  if (values.length === 0) return "This app asks for no permissions.";
+  return "";
+}
+
+export function AndroidPermissionRows({ values, loading = false }: { values: string[]; loading?: boolean }) {
+  const [described, setDescriptions] = useState<AndroidPermission[] | null>(null);
   const [otherExpanded, setOtherExpanded] = useState(false);
   useEffect(() => {
     let active = true;
+    setDescriptions(null);
     void MatonOS.describeAndroidPermissions(values).then((json) => {
       if (active) setDescriptions(JSON.parse(json) as AndroidPermission[]);
     }).catch((error: unknown) => {
@@ -100,6 +126,8 @@ export function AndroidPermissionRows({ values }: { values: string[] }) {
     return () => { active = false; };
   }, [values]);
 
+  const descriptions = described ?? [];
+  const status = emptyText(loading, values, described);
   const defined = descriptions.filter((permission) => permission.label);
   const other = descriptions.filter((permission) => !permission.label);
   const groups = new Map<string, AndroidPermission[]>();
@@ -133,12 +161,14 @@ export function AndroidPermissionRows({ values }: { values: string[] }) {
     {groupRows}
     <Show when={other.length > 0}><Column>
       <Button onClick={() => setOtherExpanded((expanded) => !expanded)}>
-        <Text>{`Other (${other.length}) app-defined permissions ${otherHeading}`}</Text>
+        <Text>{`Other permissions (${other.length}) ${otherHeading}`}</Text>
       </Button>
       {otherRows}
     </Column></Show>
-    <Show when={descriptions.length === 0}><Text style={{ typography: "bodyMedium" }}>No permissions are listed.</Text></Show>
+    <Show when={Boolean(status)}><Text style={{ typography: "bodyMedium" }}>{status}</Text></Show>
   </Column>;
 }
 
-export function PermissionList({ app }: { app: StoreApp }) { return <AndroidPermissionRows values={app.permissions} />; }
+export function PermissionList({ app, loading }: { app: StoreApp; loading: boolean }) {
+  return <AndroidPermissionRows values={app.permissions} loading={loading} />;
+}
