@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Linking } from "react-native";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
 import { View } from "react-native";
-import { Image as ComposeImage, Button, Column, DropdownMenu, DropdownMenuItem, Host, HorizontalDivider, LazyRow, RNHostView, LinearProgressIndicator, OutlinedTextField, Row, SegmentedButton, Spacer, SingleChoiceSegmentedButtonRow, Text, useMaterialColors, useNativeState } from "@expo/ui/jetpack-compose";
+import { Image as ComposeImage, Button, Column, DropdownMenu, DropdownMenuItem, Host, HorizontalDivider, RNHostView, LinearProgressIndicator, OutlinedTextField, Row, SegmentedButton, Spacer, SingleChoiceSegmentedButtonRow, Text, useMaterialColors, useNativeState } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, height, padding, verticalScroll, weight, width } from "@expo/ui/jetpack-compose/modifiers";
 import type { StoreApp } from "../sources/Source";
 import { PermissionList } from "../components/PermissionList";
@@ -114,19 +114,32 @@ function tabDetails(app: StoreApp, markdown: string, colors: ReturnType<typeof u
     markdownStyle={{ paragraph: { fontSize: 14, color: colors.onSurface, lineHeight: 21, marginBottom: 12 },
       h1: { color: colors.onSurface }, h2: { color: colors.onSurface }, h3: { color: colors.onSurface },
       list: { color: colors.onSurface, itemSpacing: 5 }, link: { color: colors.primary } }} /></View></RNHostView>
-      <ScreenshotStrip app={app} />
+      <ScreenshotStrip app={app} contentWidth={contentWidth} />
       <DetailFacts app={app} />
       {safetySection(app)}
       <Text style={{ typography: "bodySmall" }}>{`Package name: ${app.packageName}`}</Text>
   </Column>;
 }
 
-function ScreenshotStrip({ app }: { app: StoreApp }) {
+// Pointer users have no horizontal swipe, so the strip pages with buttons instead of scrolling.
+function ScreenshotStrip({ app, contentWidth }: { app: StoreApp; contentWidth: number }) {
+  const [start, setStart] = useState(0);
   if (app.screenshots.length === 0) return null;
-  const screenshots = app.screenshots.map((src, index) => screenshotItem(app, src, index));
+  const perPage = Math.max(1, Math.floor((contentWidth - 120) / 628));
+  const first = Math.min(start, Math.max(0, app.screenshots.length - perPage));
+  const visible = app.screenshots.slice(first, first + perPage).map((src, offset) => screenshotItem(app, src, first + offset));
+  const hasMore = app.screenshots.length > perPage;
+  const counter = `${first + 1}–${Math.min(first + perPage, app.screenshots.length)} of ${app.screenshots.length}`;
   return <Column verticalArrangement={{ spacedBy: 8 }}>
-    <Text style={{ typography: "titleMedium" }}>Screenshots</Text>
-    <LazyRow horizontalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>{screenshots}</LazyRow>
+    <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>
+      <Text style={{ typography: "titleMedium" }} modifiers={[weight(1)]}>Screenshots</Text>
+      <Show when={hasMore}><Text style={{ typography: "bodySmall" }}>{counter}</Text></Show>
+    </Row>
+    <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 8 }}>
+      <Show when={hasMore}><Button enabled={first > 0} onClick={() => setStart(Math.max(0, first - perPage))}><Text>‹</Text></Button></Show>
+      {visible}
+      <Show when={hasMore}><Button enabled={first + perPage < app.screenshots.length} onClick={() => setStart(first + perPage)}><Text>›</Text></Button></Show>
+    </Row>
   </Column>;
 }
 
