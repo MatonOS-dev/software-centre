@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Linking, ScrollView } from "react-native";
+import { Linking } from "react-native";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
-import { FlatList, View } from "react-native";
-import { Image as ComposeImage, Button, Column, DropdownMenu, DropdownMenuItem, Host, HorizontalDivider, RNHostView, LinearProgressIndicator, OutlinedTextField, Row, SegmentedButton, Spacer, SingleChoiceSegmentedButtonRow, Text, useMaterialColors, useNativeState } from "@expo/ui/jetpack-compose";
-import { fillMaxWidth, height, padding, weight, width } from "@expo/ui/jetpack-compose/modifiers";
+import { View } from "react-native";
+import { Image as ComposeImage, Button, Column, DropdownMenu, DropdownMenuItem, Host, HorizontalDivider, LazyRow, RNHostView, LinearProgressIndicator, OutlinedTextField, Row, SegmentedButton, Spacer, SingleChoiceSegmentedButtonRow, Text, useMaterialColors, useNativeState } from "@expo/ui/jetpack-compose";
+import { fillMaxWidth, height, padding, verticalScroll, weight, width } from "@expo/ui/jetpack-compose/modifiers";
 import type { StoreApp } from "../sources/Source";
 import { PermissionList } from "../components/PermissionList";
 import { Show } from "../components/Show";
@@ -22,9 +22,7 @@ function sizeLabel(value?: number): string {
 }
 
 function screenshotItem(app: StoreApp, src: string, index: number) {
-  return <Host key={`${app.id}-${index}`} style={{ width: 620, height: 349 }}>
-    <ComposeImage source={{ uri: src }} contentDescription={`${app.name} screenshot`} modifiers={[width(620), height(349)]} />
-  </Host>;
+  return <ComposeImage key={`${app.id}-${index}`} source={{ uri: src }} contentDescription={`${app.name} screenshot`} modifiers={[width(620), height(349)]} />;
 }
 
 function repositoryOptionLabel(option: NonNullable<StoreApp["repoOptions"]>[number], selectedRepo: string | undefined): string {
@@ -116,19 +114,19 @@ function tabDetails(app: StoreApp, markdown: string, colors: ReturnType<typeof u
     markdownStyle={{ paragraph: { fontSize: 14, color: colors.onSurface, lineHeight: 21, marginBottom: 12 },
       h1: { color: colors.onSurface }, h2: { color: colors.onSurface }, h3: { color: colors.onSurface },
       list: { color: colors.onSurface, itemSpacing: 5 }, link: { color: colors.primary } }} /></View></RNHostView>
-      <ScreenshotStrip app={app} width={contentWidth} />
+      <ScreenshotStrip app={app} />
       <DetailFacts app={app} />
       {safetySection(app)}
       <Text style={{ typography: "bodySmall" }}>{`Package name: ${app.packageName}`}</Text>
   </Column>;
 }
 
-function ScreenshotStrip({ app, width }: { app: StoreApp; width: number }) {
+function ScreenshotStrip({ app }: { app: StoreApp }) {
   if (app.screenshots.length === 0) return null;
   const screenshots = app.screenshots.map((src, index) => screenshotItem(app, src, index));
   return <Column verticalArrangement={{ spacedBy: 8 }}>
     <Text style={{ typography: "titleMedium" }}>Screenshots</Text>
-    <RNHostView matchContents><View style={{ height: 349, width }}><FlatList removeClippedSubviews={false} horizontal data={screenshots} keyExtractor={(_, index) => `${app.id}-screenshot-${index}`} renderItem={({ item }) => item} /></View></RNHostView>
+    <LazyRow horizontalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>{screenshots}</LazyRow>
   </Column>;
 }
 
@@ -246,8 +244,10 @@ export function DetailScreen({ app, loading, installed, busy, progress, percent,
     try { const url = new URL(event.url); if (url.protocol === "http:" || url.protocol === "https:") void Linking.openURL(url.toString()); }
     catch (error) { console.error("Opening app description link failed", error); }
   };
-  return <ScrollView onScroll={(event) => { const {contentOffset,contentSize,layoutMeasurement}=event.nativeEvent; if (tab === "reviews" && contentOffset.y+layoutMeasurement.height>=contentSize.height-240) void loadMoreReviews(); }} scrollEventThrottle={400} onLayout={(event) => setContentWidth(event.nativeEvent.layout.width - 48)} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, gap: 14 }}>
-    <Host matchContents={{ vertical: true }} style={{ width: "100%" }}><Column verticalArrangement={{ spacedBy: 14 }}>
+  // Compose scrolls the page itself: an RN ScrollView around a full-height Host
+  // re-laid-out and redrew the whole page on every frame.
+  return <View style={{ flex: 1 }} onLayout={(event) => setContentWidth(event.nativeEvent.layout.width - 48)}>
+    <Host style={{ flex: 1 }}><Column verticalArrangement={{ spacedBy: 14 }} modifiers={[fillMaxWidth(), verticalScroll(), padding(24, 20, 24, 24)]}>
     <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 10 }} modifiers={[fillMaxWidth()]}>
       <Button onClick={onBack}><Text>‹  Back</Text></Button>
       <Spacer modifiers={[weight(1)]} />
@@ -267,5 +267,5 @@ export function DetailScreen({ app, loading, installed, busy, progress, percent,
     <Show when={tab === "details"}>{tabDetails(app, markdown, colors, openLink, contentWidth)}</Show>
     <Show when={tab === "reviews"}>{reviewsContent}</Show>
     </Column></Host>
-  </ScrollView>;
+  </View>;
 }
