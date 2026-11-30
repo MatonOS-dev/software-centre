@@ -95,6 +95,8 @@ export default function App() {
   const [installedApps, setInstalledApps] = useState<StoreApp[]>([]);
   const [updateApps, setUpdateApps] = useState<StoreApp[]>([]);
   const [installedError, setInstalledError] = useState("");
+  // An empty list means "none" only after its first fetch has finished.
+  const [listsLoaded, setListsLoaded] = useState({ installed: false, updates: false });
   const [liveImage, setLiveImage] = useState(false);
   const [localBundle, setLocalBundle] = useState<LocalBundle | null>(null);
   useEffect(() => {
@@ -171,6 +173,7 @@ export default function App() {
       } catch (error) {
         setInstalledApps([]); setInstalledError(errorText(error));
       }
+      setListsLoaded((current) => ({ ...current, installed: true }));
     });
   }
 
@@ -197,6 +200,7 @@ export default function App() {
         const current = entries.filter((entry) => !finishedSince(entry, started));
         setUpdateApps(await attachRatings(current));
       } catch (error) { console.error("Listing updates failed", error); setUpdateApps([]); setMessage(errorText(error)); }
+      setListsLoaded((current) => ({ ...current, updates: true }));
     });
   }
 
@@ -578,17 +582,18 @@ export default function App() {
   } else if (page === "installed" || page === "updates") {
     const entries = page === "installed" ? installedApps : updateApps;
     const heading = page === "installed" ? "Installed" : "Updates";
+    const listLoading = loading || !listsLoaded[page];
     content = <View style={{ flex: 1 }}>
       <Host matchContents={{ vertical: true }}><Row verticalAlignment="center" modifiers={[paddingAll(16)]}>
         <Text style={{ typography: "headlineSmall" }} modifiers={[weight(1)]}>{heading}</Text>
         {updateAllButton(page, updateApps, startInstall)}
       </Row></Host>
       <Host matchContents={{ vertical: true }} style={{ width: "100%" }}>
-        <Show when={loading}><Text modifiers={[paddingAll(20)]}>Loading {page}…</Text></Show>
-        <Show when={Boolean(installedError) && !loading}><Text modifiers={[paddingAll(20)]}>{installedError}</Text></Show>
+        <Show when={listLoading}><Text modifiers={[paddingAll(20)]}>Loading {page}…</Text></Show>
+        <Show when={Boolean(installedError) && !listLoading}><Text modifiers={[paddingAll(20)]}>{installedError}</Text></Show>
       </Host>
       <FlatList removeClippedSubviews={false} style={{ flex: 1 }} data={entries} renderItem={renderApp} keyExtractor={keyApp}
-        ListEmptyComponent={installedEmptyState(page, loading, installedError)} />
+        ListEmptyComponent={installedEmptyState(page, listLoading, installedError)} />
     </View>;
   } else if (searchText.trim()) {
     content = <View style={{ flex: 1 }}>
