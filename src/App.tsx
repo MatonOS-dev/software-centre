@@ -174,14 +174,28 @@ export default function App() {
     });
   }
 
+  // Finished installs/updates by "source:id" and when they finished. A list
+  // fetched before that moment is stale for the app, so the optimistic state wins.
+  const finishedAt = useRef(new Map<string, number>());
+  const finishedSince = (app: StoreApp, started: number) => (finishedAt.current.get(`${app.source}:${app.id}`) ?? 0) >= started;
+
+  function markFinished(app: StoreApp) {
+    const key = `${app.source}:${app.id}`;
+    finishedAt.current.set(key, Date.now());
+    setUpdateApps((current) => current.filter((entry) => `${entry.source}:${entry.id}` !== key));
+    setInstalledApps((current) => current.some((entry) => `${entry.source}:${entry.id}` === key) ? current : [...current, app]);
+  }
+
   function refreshUpdates(): Promise<void> {
     return refreshOnce(`updates:${sources.map((source) => source.name).join(",")}`, async () => {
+      const started = Date.now();
       try {
         const entries = (await Promise.all(sources.map((source) => source.updates().catch((error) => {
           console.error(`${source.name}: listing updates failed`, error);
           return [] as StoreApp[];
         })))).flat();
-        setUpdateApps(await attachRatings(entries));
+        const current = entries.filter((entry) => !finishedSince(entry, started));
+        setUpdateApps(await attachRatings(current));
       } catch (error) { console.error("Listing updates failed", error); setUpdateApps([]); setMessage(errorText(error)); }
     });
   }
@@ -432,7 +446,9 @@ export default function App() {
         const ref = Object.keys(operations).find((key) => operations[key].id === payload.result?.operationId);
         if (!ref) return;
         const completed = payload.result;
+        const finished = operations[ref];
         updateOperation(ref, null);
+        if (completed?.ok && finished.kind !== "uninstall" && finished.app.source) markFinished(finished.app);
         if (!completed?.ok) setOperationErrors((current) => ({ ...current, [ref]: completed?.error || completed?.output?.trim() || "The operation did not complete." }));
         else {
           setOperationErrors((current) => { const next = { ...current }; delete next[ref]; return next; });
