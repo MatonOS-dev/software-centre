@@ -4,7 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start --dev-client --port 8088",
+    "start": "expo start --port 8088",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src app --max-warnings=0",
     "check:release-linkage": "node scripts/check-release-linkage.mjs",
@@ -16,7 +16,6 @@
   "dependencies": {
     "@expo/ui": "57.0.20",
     "expo": "57.0.25",
-    "expo-dev-client": "57.0.19",
     "expo-font": "57.0.4",
     "expo-router": "~57.0.23",
     "expo-splash-screen": "~57.0.4",
