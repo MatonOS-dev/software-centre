@@ -5,7 +5,7 @@ import { useMaterialColors } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding, paddingAll, weight } from "@expo/ui/jetpack-compose/modifiers";
 import type { ScoredApp, StoreApp } from "./sources/Source";
 import { mergeNew, mergePopular } from "./sources/Collections";
-import { attachRatings, getMyReview, removeReview, submitRating, writeReview } from "./sources/ratings";
+import { appRatingKey, attachRatings, fetchRatings, getMyReview, removeReview, submitRating, writeReview } from "./sources/ratings";
 import { DebouncedSearch, rankSearchResults } from "./sources/Search";
 import { MatonOS } from "../modules/matonos-software/src/MatonOS";
 import { useSources, setPluginEnabled } from "./hooks/useStore";
@@ -355,8 +355,9 @@ export default function App() {
     try {
       const source = sources.find((candidate) => candidate.name === app.source);
       if (!source) throw new Error("This app's source is no longer enabled.");
-      const [rated] = await attachRatings([await source.details(detailApp)]);
-      if (stillOpen()) setSelected({ ...rated, repo: detailApp.repo });
+      const [details, ratings] = await Promise.all([source.details(detailApp), fetchRatings([detailApp])]);
+      const rating = ratings.get(appRatingKey(details));
+      if (stillOpen()) setSelected({ ...details, rating: rating?.count ? rating : undefined, repo: detailApp.repo });
     } catch (error) { if (stillOpen()) setDetailError(errorText(error)); }
     if (stillOpen()) setDetailLoadingRef(null);
   }
