@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Linking } from "react-native";
 import { EnrichedMarkdownText } from "react-native-enriched-markdown";
-import { View } from "react-native";
-import { Image as ComposeImage, Button, Column, DropdownMenu, DropdownMenuItem, Host, HorizontalDivider, RNHostView, LinearProgressIndicator, OutlinedTextField, Row, SegmentedButton, Spacer, SingleChoiceSegmentedButtonRow, Text, useMaterialColors, useNativeState } from "@expo/ui/jetpack-compose";
+import { Image, ScrollView, View } from "react-native";
+import { Button, Column, DropdownMenu, DropdownMenuItem, Host, HorizontalDivider, RNHostView, LinearProgressIndicator, OutlinedTextField, Row, SegmentedButton, Spacer, SingleChoiceSegmentedButtonRow, Text, useMaterialColors, useNativeState } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, height, padding, verticalScroll, weight, width } from "@expo/ui/jetpack-compose/modifiers";
 import type { StoreApp } from "../sources/Source";
 import { PermissionList } from "../components/PermissionList";
@@ -19,10 +19,6 @@ function sizeLabel(value?: number): string {
   if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(1)} GB`;
   if (value >= 1024 ** 2) return `${(value / 1024 ** 2).toFixed(1)} MB`;
   return `${Math.ceil(value / 1024)} KB`;
-}
-
-function screenshotItem(app: StoreApp, src: string, index: number) {
-  return <ComposeImage key={`${app.id}-${index}`} source={{ uri: src }} contentDescription={`${app.name} screenshot`} modifiers={[width(620), height(349)]} />;
 }
 
 function repositoryOptionLabel(option: NonNullable<StoreApp["repoOptions"]>[number], selectedRepo: string | undefined): string {
@@ -121,25 +117,13 @@ function tabDetails(app: StoreApp, markdown: string, colors: ReturnType<typeof u
   </Column>;
 }
 
-// Pointer users have no horizontal swipe, so the strip pages with buttons instead of scrolling.
+// Native horizontal scroller: drag, touchpad swipe and Shift+wheel all move it.
 function ScreenshotStrip({ app, contentWidth }: { app: StoreApp; contentWidth: number }) {
-  const [start, setStart] = useState(0);
   if (app.screenshots.length === 0) return null;
-  const perPage = Math.max(1, Math.floor((contentWidth - 120) / 628));
-  const first = Math.min(start, Math.max(0, app.screenshots.length - perPage));
-  const visible = app.screenshots.slice(first, first + perPage).map((src, offset) => screenshotItem(app, src, first + offset));
-  const hasMore = app.screenshots.length > perPage;
-  const counter = `${first + 1}–${Math.min(first + perPage, app.screenshots.length)} of ${app.screenshots.length}`;
+  const screenshots = app.screenshots.map((src, index) => <Image key={`${app.id}-${index}`} source={{ uri: src }} accessibilityLabel={`${app.name} screenshot`} resizeMode="contain" style={{ width: 620, height: 349 }} />);
   return <Column verticalArrangement={{ spacedBy: 8 }}>
-    <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>
-      <Text style={{ typography: "titleMedium" }} modifiers={[weight(1)]}>Screenshots</Text>
-      <Show when={hasMore}><Text style={{ typography: "bodySmall" }}>{counter}</Text></Show>
-    </Row>
-    <Row verticalAlignment="center" horizontalArrangement={{ spacedBy: 8 }}>
-      <Show when={hasMore}><Button enabled={first > 0} onClick={() => setStart(Math.max(0, first - perPage))}><Text>‹</Text></Button></Show>
-      {visible}
-      <Show when={hasMore}><Button enabled={first + perPage < app.screenshots.length} onClick={() => setStart(first + perPage)}><Text>›</Text></Button></Show>
-    </Row>
+    <Text style={{ typography: "titleMedium" }}>Screenshots</Text>
+    <RNHostView matchContents><ScrollView horizontal style={{ width: contentWidth }} contentContainerStyle={{ gap: 8 }}>{screenshots}</ScrollView></RNHostView>
   </Column>;
 }
 
